@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Magic Pointer</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
+  video { position: fixed; left: 0; top: 0; width: 100%; height: 100%; }
+  #note { position: fixed; left: 50%; bottom: 60px; transform: translateX(-50%); padding: 18px 32px; border-radius: 14px;
+          background: rgba(0,0,0,.75); color: #fff; font: 30px sans-serif; display: none; }
+  #lock { position: fixed; left: 0; top: 0; width: 100%; height: 100%; background: #0b0b0e; color: #fff; display: flex;
+          flex-direction: column; align-items: center; justify-content: center; font-family: sans-serif; z-index: 5; }
+  #lockTitle { font-size: 44px; margin-bottom: 30px; }
+  #lockDots { font-size: 60px; letter-spacing: 24px; margin-bottom: 18px; }
+  #lockHint { font-size: 30px; color: #f4a261; height: 40px; margin-bottom: 20px; }
+  #lockPad { display: grid; grid-template-columns: repeat(3, 120px); gap: 18px; }
+  #lockPad .k { height: 90px; border-radius: 16px; background: #24242b; font-size: 42px; display: flex; align-items: center; justify-content: center; }
+  #lockPad .k:hover { background: #3a3a46; }
+  #lockPad .none { visibility: hidden; }
+  #lockSmall { margin-top: 26px; font-size: 24px; color: #999; }
+</style>
+</head>
+<body>
+<video id="v" autoplay></video>
+<div id="note"></div>
+<div id="lock"><div id="lockTitle"></div><div id="lockDots"></div><div id="lockHint"></div><div id="lockPad"></div>
+  <div id="lockSmall"></div></div>
+<script src="config.js"></script>
+<script src="text.js"></script>
+<script src="lock.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+# What the Magic Remote's colour buttons do while the box is on screen.
+#   app:<package>/<activity>   opens that app
+#   key:<Android key code>     presses that key (3 = Home, 186 = yellow programme key)
+red = app:com.netflix.ninja/.MainActivity
+green = app:com.disney.disneyplus/com.bamtechmedia.dominguez.main.MainActivity
+yellow = key:186
+blue = key:3

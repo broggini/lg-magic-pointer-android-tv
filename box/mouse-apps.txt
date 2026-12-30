@@ -1,0 +1,2 @@
+# Apps that get a real mouse because they draw their own cursor, one package per line.
+com.internet.tvbrowser

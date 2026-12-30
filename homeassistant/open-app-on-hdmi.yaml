@@ -1,0 +1,22 @@
+# Optional: opens the TV app whenever the TV is switched to the box's plain HDMI input,
+# so the Magic Remote always works on the box. Uses the LG webOS Smart TV integration.
+# Replace media_player.lg_tv and com.webos.app.hdmi1 (HDMI 1) with yours.
+alias: "TV: open Magic Pointer when the TV shows the box"
+mode: restart
+triggers:
+  - trigger: state
+    entity_id: media_player.lg_tv
+    attribute: app_id
+    to: com.webos.app.hdmi1
+conditions:
+  - condition: state
+    entity_id: media_player.lg_tv
+    state: "on"
+actions:
+  - action: webostv.command
+    target:
+      entity_id: media_player.lg_tv
+    data:
+      command: system.launcher/launch
+      payload:
+        id: local.magicpointer

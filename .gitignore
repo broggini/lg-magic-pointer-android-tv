@@ -1,0 +1,6 @@
+# Secrets: the shared token and the TV app's config that carries it
+token
+tv-app/config.js
+# Build output
+box/bridge.dex
+*.ipk

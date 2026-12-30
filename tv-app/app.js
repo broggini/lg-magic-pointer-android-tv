@@ -1,0 +1,143 @@
+/* Shows the box's picture and sends the Magic Remote's pointer and buttons to the receiver on the box. */
+(function () {
+  'use strict';
+  var KEYS = {
+    37: 21, 38: 19, 39: 22, 40: 20, 13: 23,          // ring and wheel
+    415: 126, 19: 127, 413: 86, 412: 89, 417: 90,    // play, pause, stop, rewind, fast forward
+    33: 166, 34: 167                                 // channel up, down
+  };
+  var COLOURS = { 403: 'red', 404: 'green', 405: 'yellow', 406: 'blue' };   // what each does is set on the box (buttons.txt)
+  var BACK = 461, HOLD_MS = 600, held = null;
+  for (var n = 0; n < 10; n++) KEYS[48 + n] = 7 + n;
+
+  var note = document.getElementById('note');
+  var socket = null, waiting = null, move = null, asked = false, wait = 500, lostAt = 0;
+
+  function say(text) { note.textContent = text; note.style.display = text ? 'block' : 'none'; }
+  function send(text) { if (Lock.isOpen() && socket && socket.readyState === 1) socket.send(text); }
+  function spot(e) { return (e.clientX / window.innerWidth).toFixed(4) + ' ' + (e.clientY / window.innerHeight).toFixed(4); }
+
+  function connect() {
+    clearTimeout(waiting);
+    if (document.hidden || (socket && socket.readyState < 2)) return;
+    var s = socket = new WebSocket('ws://' + CONFIG.box + ':' + CONFIG.port + '/' + CONFIG.token);
+    s.onopen = function () {
+      // Back after a long break (the box was asleep): its picture has to be opened again.
+      if (lostAt && Date.now() - lostAt > 10000 && Lock.isOpen()) picture(true);
+      wait = 500; lostAt = 0; say('');
+    };
+    s.onclose = function () {
+      if (s !== socket) return;
+      socket = null;
+      if (document.hidden) return;
+      lostAt = lostAt || Date.now();
+      if (Date.now() - lostAt > 3000) say(TEXT.offline);
+      waiting = setTimeout(connect, wait);
+      wait = Math.min(wait * 2, 5000);
+    };
+  }
+
+  function flush() { asked = false; if (move) { send('m ' + move); move = null; } }
+
+  document.addEventListener('mousemove', function (e) {
+    move = spot(e);
+    if (!asked) { asked = true; requestAnimationFrame(flush); }
+  });
+  document.addEventListener('mousedown', function (e) { if (e.button === 0) { flush(); send('d ' + spot(e)); } });
+  document.addEventListener('mouseup', function (e) { if (e.button === 0) { flush(); send('u ' + spot(e)); } });
+  document.addEventListener('wheel', function (e) { send('w ' + spot(e) + ' ' + (e.deltaY < 0 ? 1 : -1)); });
+
+  /* Back is Back, and held it is the box's Home. */
+  function back(down) {
+    if (down) {
+      if (held) return;
+      held = setTimeout(function () { held = 'done'; send('k 3 1 0'); send('k 3 0 0'); }, HOLD_MS);
+    } else {
+      if (held && held !== 'done') { clearTimeout(held); send('k 4 1 0'); send('k 4 0 0'); }
+      held = null;
+    }
+  }
+
+  function key(e, down) {
+    if (Lock.key(e, down)) return;
+    if (e.keyCode === BACK || COLOURS[e.keyCode]) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.keyCode === BACK) back(down); else if (down && !e.repeat) send('b ' + COLOURS[e.keyCode]);
+      return;
+    }
+    var code = KEYS[e.keyCode];
+    if (!code) return;
+    e.preventDefault();
+    e.stopPropagation();
+    key.count = down && e.repeat ? (key.count || 0) + 1 : 0;
+    send('k ' + code + ' ' + (down ? 1 : 0) + ' ' + (down ? key.count : 0));
+  }
+  document.addEventListener('keydown', function (e) { key(e, true); }, true);
+  document.addEventListener('keyup', function (e) { key(e, false); }, true);
+
+  /* The picture only plays while the code screen is open; it stops whenever the app leaves the screen. */
+  var video = document.getElementById('v'), showing = false, retry = null, loadedAt = 0;
+
+  function picture(on) {
+    showing = on;
+    clearTimeout(retry);
+    if (on) {
+      if (!video.firstChild) {
+        var s = document.createElement('source');
+        s.type = 'service/webos-external';
+        s.src = CONFIG.input || 'ext://hdmi:1';
+        video.appendChild(s);
+      }
+      loadedAt = Date.now();
+      video.load();
+      video.play();
+    } else {
+      video.pause();
+      while (video.firstChild) video.removeChild(video.firstChild);
+      video.load();
+    }
+    holdScreensaver(on);
+  }
+
+  /* When the input loses its signal for a while, the TV ends the video: open it again. */
+  ['error', 'ended'].forEach(function (type) {
+    video.addEventListener(type, function () {
+      if (!showing || document.hidden || Date.now() - loadedAt < 1500) return;
+      clearTimeout(retry);
+      retry = setTimeout(function () { if (showing && !document.hidden) picture(true); }, 2000);
+    });
+  });
+
+  /*
+   * The TV puts its own screensaver over apps whose remote has rested a while. While the box's
+   * picture shows, the box decides (it has its own screensaver), so the TV is asked to hold off.
+   */
+  var saver = null, answer = null;
+
+  function holdScreensaver(on) {
+    if (typeof PalmServiceBridge === 'undefined') return;
+    if (saver) { try { saver.cancel(); } catch (e) { } saver = null; }
+    if (!on) return;
+    var name = 'magicpointer-' + Date.now();   // a closed app's name stays registered for a while
+    saver = new PalmServiceBridge();
+    saver.onservicecallback = function (text) {
+      var r;
+      try { r = JSON.parse(text); } catch (e) { return; }
+      if (!r.timestamp) return;
+      answer = new PalmServiceBridge();   // kept, so that it lives until the TV has its answer
+      answer.onservicecallback = function () { };
+      answer.call('luna://com.webos.service.tvpower/power/responseScreenSaverRequest',
+        JSON.stringify({ clientName: name, ack: false, timestamp: r.timestamp }));
+    };
+    saver.call('luna://com.webos.service.tvpower/power/registerScreenSaverRequest', JSON.stringify({ subscribe: true, clientName: name }));
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { picture(false); var s = socket; socket = null; if (s) s.close(); say(''); return; }
+    if (Lock.isOpen()) picture(true);
+    connect();
+  });
+  setInterval(function () { send('p'); }, 5000);
+  Lock.start(function () { picture(true); connect(); });
+})();
