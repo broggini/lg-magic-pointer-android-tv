@@ -72,6 +72,55 @@ final class Screen {
         return false;
     }
 
+    /** The key of the on-screen keyboard under x, y, or null. Gboard for TV ignores taps but takes clicks on its keys. */
+    synchronized AccessibilityNodeInfo keyAt(int x, int y) {
+        try {
+            fresh();
+            for (AccessibilityWindowInfo w : ui.getWindows()) {
+                if (w.getType() != AccessibilityWindowInfo.TYPE_INPUT_METHOD) continue;
+                AccessibilityNodeInfo root = w.getRoot();
+                AccessibilityNodeInfo hit = root == null ? null : find(root, x, y, 1920L * 1080 / 5, 0);
+                if (hit != null) return hit;
+            }
+        } catch (RuntimeException ignored) { }
+        return null;
+    }
+
+    /** Every key and word suggestion of the on-screen keyboard. */
+    synchronized java.util.List<Rect> keys() {
+        java.util.List<Rect> out = new java.util.ArrayList<>();
+        try {
+            fresh();
+            for (AccessibilityWindowInfo w : ui.getWindows()) {
+                if (w.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD && w.getRoot() != null) keys(w.getRoot(), out, 0);
+            }
+        } catch (RuntimeException ignored) { }
+        return out;
+    }
+
+    private static void keys(AccessibilityNodeInfo n, java.util.List<Rect> out, int depth) {
+        if (depth > 60) return;
+        Rect r = new Rect();
+        n.getBoundsInScreen(r);
+        if (n.isVisibleToUser() && n.isClickable() && !r.isEmpty() && r.width() < 900) out.add(r);
+        for (int i = 0; i < n.getChildCount(); i++) {
+            AccessibilityNodeInfo c = n.getChild(i);
+            if (c != null) keys(c, out, depth + 1);
+        }
+    }
+
+    /** The picture on screen now, or null. */
+    Picture picture() {
+        try {
+            android.graphics.Bitmap b = ui.takeScreenshot();
+            if (b == null) return null;
+            if (b.getConfig() == android.graphics.Bitmap.Config.HARDWARE) b = b.copy(android.graphics.Bitmap.Config.ARGB_8888, false);
+            return new Picture(b);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     /** What a click at a point should do. */
     static final class Target {
         static final int ITEM = 0, NOTHING = 1, PRESS_OK = 2, UNSURE = 3;
@@ -135,6 +184,8 @@ final class Screen {
             AccessibilityNodeInfo hit = c == null ? null : find(c, x, y, tooBig, depth + 1);
             if (hit != null) return hit;
         }
+        // The letters of ARD's search can only be highlighted, not clicked.
+        if (n.isEnabled() && n.isFocusable() && !n.isClickable() && depth > 0 && r.width() <= 220 && r.height() <= 120) return n;
         return n.isEnabled() && (n.isClickable() || n.isLongClickable()) && (long) r.width() * r.height() < tooBig ? n : null;
     }
 

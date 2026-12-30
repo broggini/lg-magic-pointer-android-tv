@@ -38,6 +38,18 @@ final class Input {
         key(code, false, 0);
     }
 
+    /** Types one character as a keyboard would; false when no key has it. */
+    boolean text(String c) throws Exception {
+        KeyEvent[] events = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD).getEvents(c.toCharArray());
+        if (events == null) return false;
+        for (KeyEvent e : events) {
+            long now = SystemClock.uptimeMillis();
+            send(new KeyEvent(now, now, e.getAction(), e.getKeyCode(), 0, e.getMetaState(),
+                    KeyCharacterMap.VIRTUAL_KEYBOARD, 0, KeyEvent.FLAG_FROM_SYSTEM, InputDevice.SOURCE_KEYBOARD));
+        }
+        return true;
+    }
+
     /** A finger on the screen: what apps and the on-screen keyboard take as a tap. */
     void touch(int action, int x, int y, long downTime) throws Exception {
         MotionEvent.PointerCoords c = coords(x, y, action == MotionEvent.ACTION_UP ? 0 : 1);

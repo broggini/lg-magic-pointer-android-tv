@@ -33,13 +33,19 @@ How the clicks are delivered:
 - **Accessibility click.** The receiver finds the item under the cursor through Android's
   accessibility interface (UiAutomation) and asks it to click. This works in launchers and most
   apps, even ones that ignore touch.
-- **Apps that draw everything themselves** (Netflix, Prime Video) don't report their items. There
-  the click acts as OK on the highlight.
+- **Prime Video** draws everything itself and doesn't report its items. The receiver finds the
+  films and the letters of its search in a picture of the screen: point at one and press OK. Its
+  menu on the left needs the arrows.
+- **Netflix** doesn't report its items either, and doesn't let its picture be read. The letters of
+  its search can be typed by pointing, as they always stand in the same place. For films use the
+  arrows: after an arrow press, OK opens the highlighted one.
 - **Unreported screens.** While an app shows something it doesn't report, such as a launcher's
   tile menu, the click also acts as OK. This keeps it from reaching a tile hidden underneath.
 - **A click on empty space** does nothing.
 - **Browsers** listed in `box/mouse-apps.txt` get a real mouse, so their own cursor follows.
-- **The on-screen keyboard** gets finger taps, so you can type by pointing.
+- **The on-screen keyboard** (Gboard) can be typed on by pointing. Letters are sent as key presses;
+  for other keys the highlight moves there first, which takes a moment. Search letters that an app
+  brings itself (Disney+, ARD) work too.
 
 Also included:
 

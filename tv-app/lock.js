@@ -5,7 +5,7 @@
  */
 var Lock = (function () {
   'use strict';
-  var KEY = 'magicpointer.code', RELOCK_MS = 60000, TRIES = 3, WAIT_MS = 30000;
+  var KEY = 'magicpointer.code', RELOCK_MS = 10000, TRIES = 3, WAIT_MS = 30000;
   var el, dots, title, hint, entry = '', first = null, wrong = 0, blockedUntil = 0, open = false, hiddenAt = 0, onOpen;
 
   function sha256(text) {
