@@ -10,8 +10,29 @@
   var BACK = 461, HOLD_MS = 600, held = null;
   for (var n = 0; n < 10; n++) KEYS[48 + n] = 7 + n;
 
-  var note = document.getElementById('note');
+  var note = document.getElementById('note'), frame = document.getElementById('hover');
   var socket = null, waiting = null, move = null, asked = false, wait = 500, lostAt = 0;
+
+  /* "h x1 y1 x2 y2" from the box: the item a click would open. "h" alone: none. */
+  function showFrame(text) {
+    var p = text.split(' ');
+    if (p[0] !== 'h') return;
+    if (p.length < 5 || !cursorShown) { frame.style.display = 'none'; return; }
+    // A few pixels outside the item, so the frame does not cover its edge.
+    frame.style.left = 'calc(' + p[1] * 100 + '% - 7px)';
+    frame.style.top = 'calc(' + p[2] * 100 + '% - 7px)';
+    frame.style.width = 'calc(' + (p[3] - p[1]) * 100 + '% + 14px)';
+    frame.style.height = 'calc(' + (p[4] - p[2]) * 100 + '% + 14px)';
+    frame.style.display = 'block';
+  }
+  function hideFrame() { frame.style.display = 'none'; }
+
+  /* The TV hides its cursor after a button press and shows it again when the remote moves. */
+  var cursorShown = true;
+  document.addEventListener('cursorStateChange', function (e) {
+    cursorShown = !!(e.detail && e.detail.visibility);
+    if (!cursorShown) hideFrame();
+  });
 
   function say(text) { note.textContent = text; note.style.display = text ? 'block' : 'none'; }
   function send(text) { if (Lock.isOpen() && socket && socket.readyState === 1) socket.send(text); }
@@ -26,8 +47,10 @@
       if (lostAt && Date.now() - lostAt > 10000 && Lock.isOpen()) picture(true);
       wait = 500; lostAt = 0; say('');
     };
+    s.onmessage = function (e) { if (s === socket && typeof e.data === 'string') showFrame(e.data); };
     s.onclose = function () {
       if (s !== socket) return;
+      hideFrame();
       socket = null;
       if (document.hidden) return;
       lostAt = lostAt || Date.now();
@@ -40,6 +63,7 @@
   function flush() { asked = false; if (move) { send('m ' + move); move = null; } }
 
   document.addEventListener('mousemove', function (e) {
+    cursorShown = true;
     move = spot(e);
     if (!asked) { asked = true; requestAnimationFrame(flush); }
   });
@@ -60,6 +84,7 @@
 
   function key(e, down) {
     if (Lock.key(e, down)) return;
+    if (down) hideFrame();
     if (e.keyCode === BACK || COLOURS[e.keyCode]) {
       e.preventDefault();
       e.stopPropagation();
@@ -134,7 +159,7 @@
   }
 
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) { picture(false); var s = socket; socket = null; if (s) s.close(); say(''); return; }
+    if (document.hidden) { hideFrame(); picture(false); var s = socket; socket = null; if (s) s.close(); say(''); return; }
     if (Lock.isOpen()) picture(true);
     connect();
   });

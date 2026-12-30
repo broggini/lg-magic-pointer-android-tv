@@ -37,6 +37,11 @@ import java.util.Set;
  * b name          a colour button: red, green, yellow, blue
  * v text          a line for the log (diagnostics)
  * l               write the items on screen to the log (diagnostics)
+ * </pre>
+ * The receiver answers with:
+ * <pre>
+ * h x1 y1 x2 y2   the item under the cursor, which a click would open: the TV app frames it
+ * h               no such item
  * p               still connected
  * </pre>
  */
@@ -106,6 +111,16 @@ public final class Bridge {
             if (before != null) try { before.close(); } catch (IOException ignored) { }
         }
         System.out.println("connected " + s.getInetAddress().getHostAddress());
+        Pointer.Reply reply = text -> {
+            byte[] d = text.getBytes(StandardCharsets.UTF_8);
+            if (d.length > 125) return;
+            synchronized (out) {
+                out.write(0x81); // one text frame, not masked (server to client)
+                out.write(d.length);
+                out.write(d);
+                out.flush();
+            }
+        };
 
         while (true) {
             int b0 = in.readUnsignedByte(), b1 = in.readUnsignedByte(), len = b1 & 127, op = b0 & 15;
@@ -119,7 +134,7 @@ public final class Bridge {
             if (op != 1) continue;
             String[] m = new String(data, StandardCharsets.UTF_8).split(" ");
             try {
-                pointer.handle(m);
+                pointer.handle(m, reply);
             } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {
                 System.out.println("ignored " + m[0] + ": " + e);
             }

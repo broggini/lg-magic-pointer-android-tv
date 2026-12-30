@@ -138,6 +138,54 @@ final class Screen {
         return n.isEnabled() && (n.isClickable() || n.isLongClickable()) && (long) r.width() * r.height() < tooBig ? n : null;
     }
 
+    /**
+     * Clicks the first clickable item whose label starts with [label]. When none is on screen yet,
+     * scrolls the screen's list on (or, where the app does not scroll for accessibility, calls
+     * [nudge], such as a press of Down) a few times and looks again. False when it was not found.
+     */
+    synchronized boolean clickLabel(String label, Runnable nudge) throws InterruptedException {
+        for (int round = 0; round < 6; round++) {
+            fresh();
+            AccessibilityNodeInfo root = ui.getRootInActiveWindow();
+            if (root != null) {
+                AccessibilityNodeInfo hit = labelled(root, label.toLowerCase(java.util.Locale.ROOT), 0);
+                if (hit != null) return hit.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                AccessibilityNodeInfo list = scrollable(root, 0);
+                if (list == null || !list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) nudge.run();
+            }
+            Thread.sleep(350);
+        }
+        return false;
+    }
+
+    private static AccessibilityNodeInfo labelled(AccessibilityNodeInfo n, String label, int depth) {
+        if (depth > 60) return null;
+        CharSequence d = n.getContentDescription() != null ? n.getContentDescription() : n.getText();
+        if (d != null && n.isClickable() && n.isVisibleToUser() && d.toString().toLowerCase(java.util.Locale.ROOT).startsWith(label)) return n;
+        for (int i = 0; i < n.getChildCount(); i++) {
+            AccessibilityNodeInfo c = n.getChild(i);
+            AccessibilityNodeInfo hit = c == null ? null : labelled(c, label, depth + 1);
+            if (hit != null) return hit;
+        }
+        return null;
+    }
+
+    /** The outermost list that scrolls up and down (the screen's rows), or null. */
+    private static AccessibilityNodeInfo scrollable(AccessibilityNodeInfo n, int depth) {
+        if (depth > 60) return null;
+        if (n.isScrollable() && n.isVisibleToUser()) {
+            Rect r = new Rect();
+            n.getBoundsInScreen(r);
+            if (r.height() > r.width() / 3) return n;
+        }
+        for (int i = 0; i < n.getChildCount(); i++) {
+            AccessibilityNodeInfo c = n.getChild(i);
+            AccessibilityNodeInfo hit = c == null ? null : scrollable(c, depth + 1);
+            if (hit != null) return hit;
+        }
+        return null;
+    }
+
     /** Writes the labelled items on screen with their bounds to the log, for diagnostics. */
     synchronized void list() {
         try {

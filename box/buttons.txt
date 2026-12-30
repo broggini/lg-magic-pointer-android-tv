@@ -1,7 +1,10 @@
 # What the Magic Remote's colour buttons do while the box is on screen.
 #   app:<package>/<activity>   opens that app
-#   key:<Android key code>     presses that key (3 = Home, 186 = yellow programme key)
+#   key:<Android key code>     presses that key (3 = Home)
+#   wait:<ms>                  waits
+#   click:<label>              clicks the item whose label starts so, scrolling to it if needed
+# Several steps, separated by commas, run one after another.
 red = app:com.netflix.ninja/.MainActivity
 green = app:com.disney.disneyplus/com.bamtechmedia.dominguez.main.MainActivity
-yellow = key:186
+yellow = key:3, wait:900, click:All apps
 blue = key:3

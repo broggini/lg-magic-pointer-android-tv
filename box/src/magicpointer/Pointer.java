@@ -25,6 +25,7 @@ import java.util.Set;
  * <li>Apps that draw everything themselves (Netflix, Prime Video) name no items: there OK presses OK,
  * as it does while an app shows something it does not report (Lounge's tile menu).</li>
  * <li>The on-screen keyboard gets finger taps.</li>
+ * <li>While the cursor moves, the TV app is told which item a click would open, to frame it.</li>
  * <li>Browsers listed in mouse-apps.txt get a real mouse, so their own cursor follows.</li>
  * </ul>
  */
@@ -44,9 +45,15 @@ final class Pointer {
     private AccessibilityNodeInfo item;
     private int x, y, downX, downY;
 
+    /** Sends a message back to the TV app. */
+    interface Reply { void send(String text) throws IOException; }
+
     Pointer(Input input, Screen screen, File dir) {
         this.input = input;
         this.screen = screen;
+        Thread t = new Thread(this::hover, "hover");
+        t.setDaemon(true);
+        t.start();
         buttons.put("red", "");
         buttons.put("green", "");
         buttons.put("yellow", "key:" + KeyEvent.KEYCODE_PROG_YELLOW);
@@ -59,15 +66,15 @@ final class Pointer {
         read(new File(dir, "mouse-apps.txt"), mouseApps::add);
     }
 
-    synchronized void handle(String[] m) throws Exception {
+    synchronized void handle(String[] m, Reply reply) throws Exception {
         if (!m[0].equals("p")) input.stillUsed();
         switch (m[0]) {
-            case "m": at(m); moved(); break;
+            case "m": at(m); moved(); askHover(reply); break;
             case "d": at(m); down(); break;
             case "u": at(m); release(); break;
             case "w": at(m); wheel(Float.parseFloat(m[3])); break;
             case "k": key(Integer.parseInt(m[1]), m[2].equals("1"), Integer.parseInt(m[3])); break;
-            case "b": button(m[1]); break;
+            case "b": button(m[1].toLowerCase(Locale.ROOT)); break;
             case "a": button(LEGACY.getOrDefault(m[1], "")); break;
             case "v": log(m); break;
             case "l": screen.list(); break;
@@ -153,6 +160,62 @@ final class Pointer {
         if (!n.performAction(action)) System.out.println("item refused the click: " + n.getContentDescription());
     }
 
+    /*
+     * The item under the cursor, looked up beside the input so that moving stays smooth: at most
+     * every 70 ms, and only sent when it changed.
+     */
+    private final Object hoverLock = new Object();
+    private Reply hoverReply, sentTo;
+    private int hoverX, hoverY;
+    private boolean hoverWanted;
+    private String sent = "";
+
+    private void askHover(Reply reply) {
+        synchronized (hoverLock) {
+            hoverX = x;
+            hoverY = y;
+            hoverReply = reply;
+            hoverWanted = true;
+            hoverLock.notifyAll();
+        }
+    }
+
+    private void hover() {
+        while (true) {
+            int px, py;
+            Reply reply;
+            try {
+                synchronized (hoverLock) {
+                    while (!hoverWanted) hoverLock.wait();
+                    hoverWanted = false;
+                    px = hoverX;
+                    py = hoverY;
+                    reply = hoverReply;
+                }
+                String text = "h";
+                if (!mouseApp() && !screen.keyboardAt(px, py)) {
+                    Screen.Target target = screen.target(px, py, (long) WIDTH * HEIGHT);
+                    if (target.kind == Screen.Target.ITEM) {
+                        android.graphics.Rect r = new android.graphics.Rect();
+                        target.item.getBoundsInScreen(r);
+                        text = String.format(Locale.ROOT, "h %.4f %.4f %.4f %.4f",
+                                r.left / (float) WIDTH, r.top / (float) HEIGHT, r.right / (float) WIDTH, r.bottom / (float) HEIGHT);
+                    }
+                }
+                if (reply != sentTo || !text.equals(sent)) {
+                    reply.send(text);
+                    sent = text;
+                    sentTo = reply;
+                }
+                Thread.sleep(70);
+            } catch (InterruptedException e) {
+                return;
+            } catch (Exception e) {
+                sentTo = null; // the TV app has gone; the next one gets a fresh answer
+            }
+        }
+    }
+
     private void wheel(float ticks) throws Exception {
         if (mouseApp()) {
             input.mouse(MotionEvent.ACTION_SCROLL, x, y, SystemClock.uptimeMillis(), false, ticks);
@@ -167,15 +230,41 @@ final class Pointer {
         input.key(code, down, repeat);
     }
 
-    /** A colour button: "app:package/activity" opens that app, "key:code" presses that key. */
-    private void button(String name) throws Exception {
-        String what = buttons.getOrDefault(name, "");
-        if (what.startsWith("key:")) {
-            input.press(Integer.parseInt(what.substring(4).trim()));
-        } else if (what.startsWith("app:")) {
-            new ProcessBuilder("/system/bin/am", "start", "-a", "android.intent.action.MAIN", "-n", what.substring(4).trim())
-                    .redirectErrorStream(true).redirectOutput(new File("/dev/null")).start();
-        }
+    /**
+     * A colour button runs its steps from buttons.txt, separated by commas:
+     * "app:package/activity" opens an app, "key:code" presses a key, "wait:ms" waits, and
+     * "click:label" clicks the item whose label starts so (scrolling to it if need be).
+     * Runs beside the input, so the remote stays usable meanwhile.
+     */
+    private void button(String name) {
+        String steps = buttons.getOrDefault(name, "");
+        if (steps.isEmpty()) return;
+        Thread t = new Thread(() -> {
+            for (String step : steps.split(",")) {
+                step = step.trim();
+                try {
+                    if (step.startsWith("key:")) {
+                        input.press(Integer.parseInt(step.substring(4).trim()));
+                    } else if (step.startsWith("app:")) {
+                        new ProcessBuilder("/system/bin/am", "start", "-a", "android.intent.action.MAIN", "-n", step.substring(4).trim())
+                                .redirectErrorStream(true).redirectOutput(new File("/dev/null")).start();
+                    } else if (step.startsWith("wait:")) {
+                        Thread.sleep(Math.min(Long.parseLong(step.substring(5).trim()), 5000));
+                    } else if (step.startsWith("click:")) {
+                        if (!screen.clickLabel(step.substring(6).trim(), this::down1)) { System.out.println(name + ": not found: " + step); return; }
+                    }
+                } catch (Exception e) {
+                    System.out.println(name + ": " + step + ": " + e);
+                    return;
+                }
+            }
+        }, "button");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private void down1() {
+        try { input.press(KeyEvent.KEYCODE_DPAD_DOWN); } catch (Exception e) { System.out.println("down: " + e); }
     }
 
     private boolean mouseApp() {

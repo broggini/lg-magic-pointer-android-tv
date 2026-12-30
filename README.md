@@ -19,7 +19,7 @@ Magic Remote ──► LG TV: webOS app (shows HDMI, reads pointer/keys) ──W
 
 | On the remote | On the box |
 | --- | --- |
-| Move the remote | The TV's cursor moves over the box's picture. Nothing on the box moves. |
+| Move the remote | The TV's cursor moves over the box's picture, and a glowing frame shows the item a click would open. Nothing on the box moves. |
 | Click (wheel) while the cursor shows | Clicks the item under the cursor. The item opens without the highlight or the page jumping. |
 | Hold the wheel down for 0.6 s | Long click: the app's menu for that item, such as a launcher's tile menu. |
 | Ring arrows, OK after an arrow | The usual highlight navigation. The TV hides the cursor after an arrow, and OK then acts on the highlight. |
@@ -100,11 +100,15 @@ Android TV integration.
 
 On the box, in `/data/local/tmp/magicpointer/`:
 
-- `buttons.txt`: what the red, green, yellow and blue buttons do.
+- `buttons.txt`: what the red, green, yellow and blue buttons do, as steps separated by commas.
   - `app:<package>/<activity>` opens an app.
   - `key:<Android key code>` presses a key, for example `3` for Home.
-  - `186` is the yellow programme key, which a launcher can map to its own action. In Lounge:
-    Settings → Remote and sounds → remote buttons → add, press yellow, choose "All apps".
+  - `wait:<ms>` waits.
+  - `click:<label>` clicks the item whose label starts with that text, scrolling down to it if
+    needed. For example, `key:3, wait:900, click:All apps` opens Lounge's list of all apps.
+
+  Launchers can't learn these buttons in their own settings: Android doesn't pass injected keys
+  to accessibility services, which is how launchers read remote buttons.
 - `mouse-apps.txt`: apps that get a real mouse, one package per line.
 - `log.txt`: the receiver's log.
 
@@ -122,6 +126,9 @@ p                keep-alive, every 5 s
 v text           a line for the log
 l                writes the items on screen to the log (diagnostics)
 ```
+
+The receiver answers `h x1 y1 x2 y2` with the item under the cursor, which the TV app frames,
+or `h` when there is none.
 
 To test from a computer: `adb forward tcp:42835 tcp:42835` and connect to `127.0.0.1`.
 Loopback connections are always accepted and run beside the TV's.
