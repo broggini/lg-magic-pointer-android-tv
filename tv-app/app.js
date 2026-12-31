@@ -7,7 +7,7 @@
     33: 166, 34: 167                                 // channel up, down
   };
   var COLOURS = { 403: 'red', 404: 'green', 405: 'yellow', 406: 'blue' };   // what each does is set on the box (buttons.txt)
-  var BACK = 461, HOLD_MS = 600, held = null;
+  var BACK = 461, BLUE = 406, HOLD_MS = 600, held = null;
   for (var n = 0; n < 10; n++) KEYS[48 + n] = 7 + n;
 
   var note = document.getElementById('note'), frame = document.getElementById('hover');
@@ -17,7 +17,7 @@
   function showFrame(text) {
     var p = text.split(' ');
     if (p[0] !== 'h') return;
-    if (p.length < 5 || !cursorShown) { frame.style.display = 'none'; return; }
+    if (p.length < 5 || !cursorShown || Settings.isOpen()) { frame.style.display = 'none'; return; }
     // A few pixels outside the item, so the frame does not cover its edge.
     frame.style.left = 'calc(' + p[1] * 100 + '% - 7px)';
     frame.style.top = 'calc(' + p[2] * 100 + '% - 7px)';
@@ -35,7 +35,7 @@
   });
 
   function say(text) { note.textContent = text; note.style.display = text ? 'block' : 'none'; }
-  function send(text) { if (Lock.isOpen() && socket && socket.readyState === 1) socket.send(text); }
+  function send(text) { if (Lock.isOpen() && !Settings.isOpen() && socket && socket.readyState === 1) socket.send(text); }
   function spot(e) { return (e.clientX / window.innerWidth).toFixed(4) + ' ' + (e.clientY / window.innerHeight).toFixed(4); }
 
   function connect() {
@@ -82,13 +82,26 @@
     }
   }
 
+  /* Blue is its colour button when let go; held it opens the settings. */
+  var blueHeld = null;
+  function blue(down) {
+    if (down) {
+      if (blueHeld) return;
+      blueHeld = setTimeout(function () { blueHeld = 'done'; hideFrame(); Settings.open(); }, HOLD_MS);
+    } else {
+      if (blueHeld && blueHeld !== 'done') { clearTimeout(blueHeld); send('b blue'); }
+      blueHeld = null;
+    }
+  }
+
   function key(e, down) {
-    if (Lock.key(e, down)) return;
+    if (e.keyCode === BLUE && !down && blueHeld === 'done') { blueHeld = null; return; }
+    if (Lock.key(e, down) || Settings.key(e, down)) return;
     if (down) hideFrame();
     if (e.keyCode === BACK || COLOURS[e.keyCode]) {
       e.preventDefault();
       e.stopPropagation();
-      if (e.keyCode === BACK) back(down); else if (down && !e.repeat) send('b ' + COLOURS[e.keyCode]);
+      if (e.keyCode === BACK) back(down); else if (e.keyCode === BLUE) blue(down); else if (down && !e.repeat) send('b ' + COLOURS[e.keyCode]);
       return;
     }
     var code = KEYS[e.keyCode];
@@ -159,7 +172,18 @@
   }
 
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) { hideFrame(); picture(false); var s = socket; socket = null; if (s) s.close(); say(''); return; }
+    if (document.hidden) {
+      if (blueHeld && blueHeld !== 'done') clearTimeout(blueHeld);
+      blueHeld = null;
+      Settings.close();
+      hideFrame();
+      picture(false);
+      var s = socket;
+      socket = null;
+      if (s) s.close();
+      say('');
+      return;
+    }
     if (Lock.isOpen()) picture(true);
     connect();
   });

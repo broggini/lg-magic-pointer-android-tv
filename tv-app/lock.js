@@ -1,12 +1,13 @@
 /*
  * Code screen: the box's picture and the remote's buttons only reach the box after the right code.
  * The code is chosen on the TV the first time and kept there only as a salted SHA-256 hash.
+ * It can be switched off in the settings (settings.js), which asks for the code once more.
  * CONFIG.lock = false leaves it out.
  */
 var Lock = (function () {
   'use strict';
-  var KEY = 'magicpointer.code', RELOCK_MS = 10000, TRIES = 3, WAIT_MS = 30000;
-  var el, dots, title, hint, entry = '', first = null, wrong = 0, blockedUntil = 0, open = false, hiddenAt = 0, onOpen;
+  var KEY = 'magicpointer.code', OFF = 'magicpointer.codeOff', RELOCK_MS = 10000, TRIES = 3, WAIT_MS = 30000;
+  var el, dots, title, hint, entry = '', first = null, wrong = 0, blockedUntil = 0, open = false, hiddenAt = 0, onOpen, asking = null;
 
   function sha256(text) {
     function r(n, x) { return (x >>> n) | (x << (32 - n)); }
@@ -35,9 +36,17 @@ var Lock = (function () {
     localStorage.setItem(KEY, JSON.stringify({ salt: salt, hash: sha256(salt + code) }));
   }
 
+  /* Whether the code is asked for; without a chosen code there is nothing to switch off. */
+  function wanted() { return CONFIG.lock !== false && !(stored() && localStorage.getItem(OFF) === '1'); }
+  function setWanted(on) { if (on) localStorage.removeItem(OFF); else localStorage.setItem(OFF, '1'); }
+
+  /* Asks for the code over the running picture. done(true) after the right one, done(false) when given up. */
+  function ask(done) { asking = done; entry = ''; say(''); draw(); el.style.display = 'flex'; }
+  function answer(ok) { var f = asking; asking = null; entry = ''; say(''); el.style.display = 'none'; f(ok); }
+
   function draw() {
     var s = stored();
-    title.textContent = !s ? (first === null ? TEXT.newCode : TEXT.repeat) : TEXT.code;
+    title.textContent = asking ? TEXT.codeForOff : !s ? (first === null ? TEXT.newCode : TEXT.repeat) : TEXT.code;
     var d = ''; for (var i = 0; i < 4; i++) d += i < entry.length ? '●' : '○';
     dots.textContent = d;
   }
@@ -55,7 +64,7 @@ var Lock = (function () {
       if (first === null) { first = code; say(''); }
       else if (first === code) { save(code); first = null; unlock(); return; }
       else { first = null; say(TEXT.differ); }
-    } else if (sha256(s.salt + code) === s.hash) { wrong = 0; unlock(); return; }
+    } else if (sha256(s.salt + code) === s.hash) { wrong = 0; if (asking) answer(true); else unlock(); return; }
     else {
       wrong++;
       if (wrong >= TRIES) { wrong = 0; blockedUntil = Date.now() + WAIT_MS; say(TEXT.blocked); }
@@ -79,27 +88,33 @@ var Lock = (function () {
 
   /** Takes the remote's keys while the code screen is up. True when the key was for the code screen. */
   function key(e, down) {
-    if (open) return false;
+    if (open && !asking) return false;
     if (down) {
       if (e.keyCode >= 48 && e.keyCode <= 57) digit(String(e.keyCode - 48));
-      else if (e.keyCode === 461 || e.keyCode === 8) { entry = entry.slice(0, -1); draw(); }
+      else if (e.keyCode === 461 || e.keyCode === 8) {
+        if (asking && !entry) { if (!e.repeat) answer(false); }
+        else { entry = entry.slice(0, -1); draw(); }
+      }
     }
     e.preventDefault(); e.stopPropagation();
     return true;
   }
 
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) hiddenAt = Date.now();
-    else if (open && CONFIG.lock !== false && Date.now() - hiddenAt > RELOCK_MS) lock();
+    if (document.hidden) { hiddenAt = Date.now(); if (asking) answer(false); }
+    else if (open && wanted() && Date.now() - hiddenAt > RELOCK_MS) lock();
   });
 
   return {
     start: function (whenOpen) {
       onOpen = whenOpen;
       build();
-      if (CONFIG.lock === false) unlock(); else lock();
+      if (wanted()) lock(); else unlock();
     },
-    isOpen: function () { return open; },
+    isOpen: function () { return open && !asking; },
+    wanted: wanted,
+    setWanted: setWanted,
+    ask: ask,
     key: key
   };
 })();

@@ -26,6 +26,7 @@ Magic Remote ──► LG TV: webOS app (shows HDMI, reads pointer/keys) ──W
 | Turn the wheel | One step up or down per notch. |
 | Back | Back. Held for 0.6 s: Home. |
 | Colour buttons | Whatever `box/buttons.txt` says: open an app or press a key. |
+| Blue, held for 0.6 s | The settings: switch the code screen on or off. |
 | Number and media keys, channel up and down | Passed through. |
 
 How the clicks are delivered:
@@ -51,6 +52,7 @@ Also included:
 
 - **Optional code screen.** The TV app can ask for a 4-digit code before it shows the box. The
   code is chosen on the first start and stored on the TV only as a salted SHA-256 hash.
+  Hold the blue button for the settings; switching the code off there takes the code.
 - **No TV screensaver.** While the box's picture is showing, the TV's own screensaver is held off,
   so the box's screensaver shows instead.
 - **Picture recovery.** If the box was asleep or the signal dropped, the picture comes back by
