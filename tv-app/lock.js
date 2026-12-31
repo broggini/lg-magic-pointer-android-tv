@@ -1,13 +1,14 @@
 /*
  * Code screen: the box's picture and the remote's buttons only reach the box after the right code.
  * The code is chosen on the TV the first time and kept there only as a salted SHA-256 hash.
- * It can be switched off in the settings (settings.js), which asks for the code once more.
+ * It can be switched off in the settings (settings.js), which asks for the code once more;
+ * switching it on again asks for the code to use from then on.
  * CONFIG.lock = false leaves it out.
  */
 var Lock = (function () {
   'use strict';
   var KEY = 'magicpointer.code', OFF = 'magicpointer.codeOff', RELOCK_MS = 10000, TRIES = 3, WAIT_MS = 30000;
-  var el, dots, title, hint, entry = '', first = null, wrong = 0, blockedUntil = 0, open = false, hiddenAt = 0, onOpen, asking = null;
+  var el, dots, title, hint, entry = '', first = null, wrong = 0, blockedUntil = 0, open = false, hiddenAt = 0, onOpen, asking = null, choosing = false;
 
   function sha256(text) {
     function r(n, x) { return (x >>> n) | (x << (32 - n)); }
@@ -41,12 +42,14 @@ var Lock = (function () {
   function setWanted(on) { if (on) localStorage.removeItem(OFF); else localStorage.setItem(OFF, '1'); }
 
   /* Asks for the code over the running picture. done(true) after the right one, done(false) when given up. */
-  function ask(done) { asking = done; entry = ''; say(''); draw(); el.style.display = 'flex'; }
-  function answer(ok) { var f = asking; asking = null; entry = ''; say(''); el.style.display = 'none'; f(ok); }
+  function ask(done) { asking = done; entry = ''; first = null; say(''); draw(); el.style.display = 'flex'; }
+  /* The same for choosing a new code, entered twice. The old one stays until the new one is confirmed. */
+  function choose(done) { choosing = true; ask(done); }
+  function answer(ok) { var f = asking; asking = null; choosing = false; entry = ''; first = null; say(''); el.style.display = 'none'; f(ok); }
 
   function draw() {
     var s = stored();
-    title.textContent = asking ? TEXT.codeForOff : !s ? (first === null ? TEXT.newCode : TEXT.repeat) : TEXT.code;
+    title.textContent = asking && !choosing ? TEXT.codeForOff : !s || choosing ? (first === null ? TEXT.newCode : TEXT.repeat) : TEXT.code;
     var d = ''; for (var i = 0; i < 4; i++) d += i < entry.length ? '●' : '○';
     dots.textContent = d;
   }
@@ -59,10 +62,11 @@ var Lock = (function () {
     if (entry.length === 4) setTimeout(check, 150);
   }
   function check() {
+    if (entry.length !== 4) return;
     var s = stored(), code = entry; entry = '';
-    if (!s) {
+    if (!s || choosing) {
       if (first === null) { first = code; say(''); }
-      else if (first === code) { save(code); first = null; unlock(); return; }
+      else if (first === code) { save(code); first = null; if (asking) answer(true); else unlock(); return; }
       else { first = null; say(TEXT.differ); }
     } else if (sha256(s.salt + code) === s.hash) { wrong = 0; if (asking) answer(true); else unlock(); return; }
     else {
@@ -115,6 +119,7 @@ var Lock = (function () {
     wanted: wanted,
     setWanted: setWanted,
     ask: ask,
+    choose: choose,
     key: key
   };
 })();

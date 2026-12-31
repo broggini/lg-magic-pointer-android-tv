@@ -10,10 +10,10 @@ var Settings = (function () {
     return r;
   }
 
-  /* Switching off takes the code, so nobody can do it who does not know it. */
+  /* Switching off takes the code, so nobody can do it who does not know it. Switching on asks for the code to use from then on. */
   function toggle() {
-    if (!Lock.wanted()) { Lock.setWanted(true); draw(); return; }
-    Lock.ask(function (right) { if (right) Lock.setWanted(false); if (open) draw(); });
+    var on = !Lock.wanted();
+    (on ? Lock.choose : Lock.ask)(function (done) { if (done) Lock.setWanted(on); if (open) draw(); });
   }
 
   function draw() {

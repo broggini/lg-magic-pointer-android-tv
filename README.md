@@ -52,7 +52,8 @@ Also included:
 
 - **Optional code screen.** The TV app can ask for a 4-digit code before it shows the box. The
   code is chosen on the first start and stored on the TV only as a salted SHA-256 hash.
-  Hold the blue button for the settings; switching the code off there takes the code.
+  Hold the blue button for the settings; switching the code off there takes the code, and
+  switching it on again asks for the new code to use from then on.
 - **No TV screensaver.** While the box's picture is showing, the TV's own screensaver is held off,
   so the box's screensaver shows instead.
 - **Picture recovery.** If the box was asleep or the signal dropped, the picture comes back by
