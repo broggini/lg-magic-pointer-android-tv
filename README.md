@@ -54,6 +54,8 @@ Also included:
   code is chosen on the first start and stored on the TV only as a salted SHA-256 hash.
   Hold the blue button for the settings; switching the code off there takes the code, and
   switching it on again asks for the new code to use from then on.
+  For a forgotten code, `homeassistant/reset-code.yaml` makes the app ask for a new one, or run
+  `ares-launch -d <your TV> -p '{"newCode":"1"}' local.magicpointer` with a new value each time.
 - **No TV screensaver.** While the box's picture is showing, the TV's own screensaver is held off,
   so the box's screensaver shows instead.
 - **Picture recovery.** If the box was asleep or the signal dropped, the picture comes back by

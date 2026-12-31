@@ -187,6 +187,9 @@
     if (Lock.isOpen()) picture(true);
     connect();
   });
+  document.addEventListener('webOSRelaunch', function (e) {
+    if (Lock.reset(e.detail)) { Settings.close(); hideFrame(); picture(false); }
+  });
   setInterval(function () { send('p'); }, 5000);
   Lock.start(function () { picture(true); connect(); });
 })();

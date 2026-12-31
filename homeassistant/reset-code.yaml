@@ -1,0 +1,18 @@
+# Optional: a script for a forgotten code. It opens the TV app with a one-time request; the app
+# forgets the old code and asks for a new one. Whoever can run this script can replace the code,
+# so keep it off shared dashboards and voice assistants. Replace media_player.lg_tv with yours.
+alias: "TV: reset forgotten code"
+mode: single
+sequence:
+  - condition: state
+    entity_id: media_player.lg_tv
+    state: "on"
+  - action: webostv.command
+    target:
+      entity_id: media_player.lg_tv
+    data:
+      command: system.launcher/launch
+      payload:
+        id: local.magicpointer
+        params:
+          newCode: "{{ 'r' ~ (now().timestamp() | int) }}"

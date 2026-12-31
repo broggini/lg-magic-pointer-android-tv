@@ -3,11 +3,12 @@
  * The code is chosen on the TV the first time and kept there only as a salted SHA-256 hash.
  * It can be switched off in the settings (settings.js), which asks for the code once more;
  * switching it on again asks for the code to use from then on.
+ * A forgotten code is replaced by opening the app with {"newCode": "<any new value>"}, see homeassistant/reset-code.yaml.
  * CONFIG.lock = false leaves it out.
  */
 var Lock = (function () {
   'use strict';
-  var KEY = 'magicpointer.code', OFF = 'magicpointer.codeOff', RELOCK_MS = 10000, TRIES = 3, WAIT_MS = 30000;
+  var KEY = 'magicpointer.code', OFF = 'magicpointer.codeOff', RESET = 'magicpointer.lastReset', RELOCK_MS = 10000, TRIES = 3, WAIT_MS = 30000;
   var el, dots, title, hint, entry = '', first = null, wrong = 0, blockedUntil = 0, open = false, hiddenAt = 0, onOpen, asking = null, choosing = false;
 
   function sha256(text) {
@@ -90,6 +91,21 @@ var Lock = (function () {
     });
   }
 
+  /*
+   * Forgets the code when the app was opened with a reset request, true if so. The remote cannot send one.
+   * The TV keeps the parameters of the last start, so each request counts only once.
+   */
+  function forget(params) {
+    var p = params;
+    if (typeof p === 'string') { try { p = JSON.parse(p); } catch (e) { return false; } }
+    var id = p && p.newCode ? String(p.newCode) : '';
+    if (CONFIG.lock === false || !id || localStorage.getItem(RESET) === id) return false;
+    localStorage.setItem(RESET, id);
+    localStorage.removeItem(KEY); localStorage.removeItem(OFF);
+    wrong = 0; blockedUntil = 0;
+    return true;
+  }
+
   /** Takes the remote's keys while the code screen is up. True when the key was for the code screen. */
   function key(e, down) {
     if (open && !asking) return false;
@@ -113,8 +129,11 @@ var Lock = (function () {
     start: function (whenOpen) {
       onOpen = whenOpen;
       build();
+      forget(window.PalmSystem && PalmSystem.launchParams);
       if (wanted()) lock(); else unlock();
     },
+    /** For a request that arrives while the app is running. */
+    reset: function (params) { if (!forget(params)) return false; if (asking) answer(false); lock(); return true; },
     isOpen: function () { return open && !asking; },
     wanted: wanted,
     setWanted: setWanted,
