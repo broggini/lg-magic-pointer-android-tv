@@ -100,9 +100,18 @@ Also included:
 4. **Optional:** have Home Assistant open the app whenever the TV switches to the box
    (`homeassistant/open-app-on-hdmi.yaml`).
 
-The receiver doesn't survive a reboot of the box: run `adb shell sh
-/data/local/tmp/magicpointer/start.sh` again, or automate that, for example with Home Assistant's
-Android TV integration.
+5. **Start the receiver by itself after a restart of the box.** The receiver needs adb's rights, so
+   a small app without a tile connects to the box's own debugging port and runs `start.sh`: after
+   every boot, and every 15 minutes in case the receiver stopped.
+   ```sh
+   box/build-starter.sh <folder with bt/ and pf/> <empty output folder>
+   box/install-starter.sh <box address>
+   ```
+   Android then asks on the TV whether to allow debugging. Tick "Always allow from this computer"
+   and choose "Allow". The app's adb key gives full adb access to the box; it stays in the app's
+   private folder. Network debugging must stay on across restarts, on port 5555.
+
+   Without the app, run `adb shell sh /data/local/tmp/magicpointer/start.sh` after each restart.
 
 ## Configuration
 

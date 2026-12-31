@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app">Magic Pointer Starter</string>
+    <string name="ask">Android fragt jetzt, ob Debugging erlaubt ist.\n\nSetze das Häkchen bei „Von diesem Computer immer zulassen“ und wähle dann „Zulassen“.</string>
+    <string name="ready">Fertig. Der Zeiger startet jetzt nach jedem Neustart der Box von selbst.\n\nMit Zurück schließen.</string>
+    <string name="once">Debugging wurde nur einmal erlaubt.\n\nDrücke OK für einen neuen Versuch und setze diesmal das Häkchen bei „Von diesem Computer immer zulassen“.</string>
+    <string name="failed">Das hat nicht geklappt: %1$s\n\nDrücke OK für einen neuen Versuch.</string>
+</resources>

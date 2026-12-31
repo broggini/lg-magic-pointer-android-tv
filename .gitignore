@@ -1,6 +1,10 @@
 # Secrets: the shared token and the TV app's config that carries it
 token
 tv-app/config.js
+# The starter app's signing key
+box/starter.keystore
 # Build output
 box/bridge.dex
+box/*.apk
+box/*.idsig
 *.ipk

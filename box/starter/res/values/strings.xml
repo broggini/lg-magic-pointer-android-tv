@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app">Magic Pointer Starter</string>
+    <string name="ask">Android now asks whether to allow debugging.\n\nTick “Always allow from this computer”, then choose “Allow”.</string>
+    <string name="ready">Done. The pointer now starts by itself after every restart of the box.\n\nPress Back to close this.</string>
+    <string name="once">Debugging was allowed only once.\n\nPress OK to try again, and tick “Always allow from this computer” this time.</string>
+    <string name="failed">That did not work: %1$s\n\nPress OK to try again.</string>
+</resources>
